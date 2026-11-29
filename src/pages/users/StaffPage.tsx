@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Plus, Search, Edit2, Trash2, Loader2, X, AlertCircle,
   ShieldCheck, ShieldOff, Mail, CheckCircle2, ChevronLeft, ChevronRight,
+  Link, Unlink,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -20,7 +21,9 @@ interface StaffUser {
   two_factor_enabled: boolean
   force_password_change: boolean
   created_at: string
+  provider?: { id: number; name: string } | null
 }
+interface ProviderOption { id: number; name: string; is_active: boolean }
 
 // ── Role config ───────────────────────────────────────────────────────────────
 
@@ -175,6 +178,24 @@ export default function StaffPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
   })
 
+  const { data: allProviders } = useQuery({
+    queryKey: ['providers-all'],
+    queryFn: () => api.get<{ data: ProviderOption[] }>('/providers', { params: { is_active: '1', per_page: '100' } }).then(r => r.data.data),
+  })
+
+  const linkMutation = useMutation({
+    mutationFn: ({ userId, providerId }: { userId: number; providerId: number }) =>
+      api.post(`/users/${userId}/link-provider`, { provider_id: providerId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  })
+
+  const unlinkMutation = useMutation({
+    mutationFn: (userId: number) => api.delete(`/users/${userId}/unlink-provider`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  })
+
+  const [linkingUserId, setLinkingUserId] = useState<number | null>(null)
+
   const resendMutation = useMutation({
     mutationFn: (id: number) => api.post(`/users/${id}/resend-verification`),
   })
@@ -205,7 +226,7 @@ export default function StaffPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-white/[0.06]">
-                {['Staff Member','Role','Email','2FA','Joined',''].map(h => (
+                {['Staff Member','Role','Provider','Email','2FA','Joined',''].map(h => (
                   <th key={h} className="text-left text-[11px] font-semibold text-zinc-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -250,6 +271,35 @@ export default function StaffPage() {
                       ? <span className="flex items-center gap-1 text-xs text-emerald-400"><ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} />Enabled</span>
                       : <span className="flex items-center gap-1 text-xs text-zinc-600"><ShieldOff className="w-3.5 h-3.5" strokeWidth={1.8} />Off</span>
                     }
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.provider ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-zinc-300">{u.provider.name}</span>
+                        <button onClick={()=>unlinkMutation.mutate(u.id)} disabled={unlinkMutation.isPending}
+                          className="w-5 h-5 rounded flex items-center justify-center text-zinc-600 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Unlink provider">
+                          <Unlink className="w-3 h-3" strokeWidth={1.8}/>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        {linkingUserId===u.id ? (
+                          <>
+                            <select className="h-7 px-2 rounded text-xs text-white bg-white/[0.06] border border-white/[0.1] outline-none focus:border-indigo-500/50"
+                              onChange={e=>{if(e.target.value){linkMutation.mutate({userId:u.id,providerId:Number(e.target.value)});setLinkingUserId(null)}}}>
+                              <option value="">Select…</option>
+                              {allProviders?.filter(p=>!p.is_active===false).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                            </select>
+                            <button onClick={()=>setLinkingUserId(null)} className="text-zinc-600 hover:text-zinc-400"><X className="w-3.5 h-3.5"/></button>
+                          </>
+                        ) : (
+                          <button onClick={()=>setLinkingUserId(u.id)}
+                            className="flex items-center gap-1 h-6 px-2 rounded text-[11px] text-zinc-600 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors border border-transparent hover:border-indigo-500/20">
+                            <Link className="w-3 h-3" strokeWidth={1.8}/> Link
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-zinc-600 text-xs whitespace-nowrap">
                     {new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
