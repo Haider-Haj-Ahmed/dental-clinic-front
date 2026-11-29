@@ -82,12 +82,10 @@ function CreatePlanForm({ onSuccess, onClose }: { onSuccess: () => void; onClose
   const qc = useQueryClient()
 
   // Load invoices that have a balance (finalized or partial)
-  const { data: invoices } = useQuery({
-    queryKey: ['invoices-with-balance'],
-    queryFn: () => api.get<PaginatedResponse<InvoiceOption>>('/invoices', {
-      params: { status: 'finalized,partial', per_page: '100' }
-    }).then(r => r.data.data),
-  })
+  // Load finalized + partial invoices (two calls to avoid comma-filter issues)
+  const { data: finalizedInvoices } = useQuery({ queryKey:['inv-fin'], queryFn:()=>api.get<PaginatedResponse<InvoiceOption>>('/invoices',{params:{status:'finalized',per_page:'100'}}).then(r=>r.data.data) })
+  const { data: partialInvoices   } = useQuery({ queryKey:['inv-par'], queryFn:()=>api.get<PaginatedResponse<InvoiceOption>>('/invoices',{params:{status:'partial',  per_page:'100'}}).then(r=>r.data.data) })
+  const invoices = [...(finalizedInvoices??[]),...(partialInvoices??[])]
 
   const mutation = useMutation({
     mutationFn: (d: Record<string, string | number>) => api.post('/payment-plans', d),
