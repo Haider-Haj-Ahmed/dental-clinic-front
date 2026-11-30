@@ -288,7 +288,7 @@ export default function StaffPage() {
                             <select className="h-7 px-2 rounded text-xs text-white bg-white/[0.06] border border-white/[0.1] outline-none focus:border-indigo-500/50"
                               onChange={e=>{if(e.target.value){linkMutation.mutate({userId:u.id,providerId:Number(e.target.value)});setLinkingUserId(null)}}}>
                               <option value="">Select…</option>
-                              {allProviders?.filter(p=>!p.is_active===false).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                              {allProviders?.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
                             <button onClick={()=>setLinkingUserId(null)} className="text-zinc-600 hover:text-zinc-400"><X className="w-3.5 h-3.5"/></button>
                           </>
